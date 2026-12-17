@@ -1,0 +1,15 @@
+# Android / Gradle 构建产物
+fatloss-android/.gradle/
+fatloss-android/.kotlin/
+fatloss-android/build/
+fatloss-android/app/build/
+fatloss-android/local.properties
+*.iml
+.idea/
+
+# 本地产物与日志
+*.log
+*.hprof
+
+# WorkBuddy 本地数据
+.workbuddy/
