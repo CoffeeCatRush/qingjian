@@ -71,7 +71,7 @@ fun MeScreen(store: AppStore, showToast: (String) -> Unit) {
 
     // 进入「我的」页时静默检查一次更新，发现新版本在「关于」卡片上提示
     LaunchedEffect(Unit) {
-        val r = withContext(Dispatchers.IO) { runCatching { Updates.fetch() } }
+        val r = withContext(Dispatchers.IO) { runCatching { Updates.fetchCached() } }
         r.getOrNull()?.let { if (Updates.isNewer(it.version, curVer)) latest = it }
     }
 

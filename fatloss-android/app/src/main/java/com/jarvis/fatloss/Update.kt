@@ -37,6 +37,12 @@ object Updates {
         .followSslRedirects(true)
         .build()
 
+    @Volatile
+    private var cache: UpdateInfo? = null
+
+    @Volatile
+    private var cacheAt = 0L
+
     fun currentVersion(ctx: Context): String = try {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "0.0.0"
     } catch (_: Exception) {
@@ -87,7 +93,7 @@ object Updates {
                     }
                 }
             }
-            return UpdateInfo(
+            val info = UpdateInfo(
                 tag = tag,
                 version = tag.removePrefix("v").removePrefix("V"),
                 notes = if (root.isNull("body")) "" else root.optString("body").trim(),
@@ -95,7 +101,18 @@ object Updates {
                 apkName = apkName,
                 pageUrl = root.optString("html_url").ifBlank { PAGE }
             )
+            cache = info
+            cacheAt = System.currentTimeMillis()
+            return info
         }
+    }
+
+    /** 自动静默检查用：10 分钟内复用上次结果，避免频繁切页重复请求 GitHub。 */
+    @Synchronized
+    fun fetchCached(): UpdateInfo {
+        val c = cache
+        if (c != null && System.currentTimeMillis() - cacheAt < 10 * 60 * 1000L) return c
+        return fetch()
     }
 
     fun apkFile(ctx: Context): File = File(ctx.cacheDir, "updates/qingjian-update.apk")
