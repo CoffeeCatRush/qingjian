@@ -13,7 +13,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-copy /y "app\build\outputs\apk\debug\app-debug.apk" "%~dp0QingJian-0.1.1-debug.apk" >nul
+copy /y "app\build\outputs\apk\debug\app-debug.apk" "%~dp0QingJian-0.1.2-debug.apk" >nul
 echo.
-echo DONE: %~dp0QingJian-0.1.1-debug.apk
+echo DONE: %~dp0QingJian-0.1.2-debug.apk
 pause

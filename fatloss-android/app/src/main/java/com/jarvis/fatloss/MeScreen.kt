@@ -22,6 +22,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,15 @@ fun MeScreen(store: AppStore, showToast: (String) -> Unit) {
 
     var showProfile by remember { mutableStateOf(false) }
     var showKey by remember { mutableStateOf(false) }
+    var showUpdate by remember { mutableStateOf(false) }
+    val curVer = remember { Updates.currentVersion(ctx) }
+    var latest by remember { mutableStateOf<UpdateInfo?>(null) }
+
+    // 进入「我的」页时静默检查一次更新，发现新版本在「关于」卡片上提示
+    LaunchedEffect(Unit) {
+        val r = withContext(Dispatchers.IO) { runCatching { Updates.fetch() } }
+        r.getOrNull()?.let { if (Updates.isNewer(it.version, curVer)) latest = it }
+    }
 
     ScreenColumn {
         TopBar("我的", "档案、AI 与数据", "🙂")
@@ -163,11 +173,33 @@ fun MeScreen(store: AppStore, showToast: (String) -> Unit) {
         Spacer(Modifier.height(6.dp))
         SectionTitle("关于")
         PCard {
-            KvRow("版本", "v0.1.0")
+            KvRow("版本", "v$curVer")
             KvRow("形态", "原生 Android · Kotlin + Compose")
             KvRow("热量算法", "Mifflin-St Jeor")
             KvRow("开源协议", "MIT", last = true)
             Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionChip("检查更新") { showUpdate = true }
+                val newInfo = latest
+                if (newInfo != null) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(C.amberSoft)
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Text("发现新版本 v${newInfo.version}", color = Color(0xFFC26A22), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "更新会从 GitHub Releases 下载新版安装包并调起系统安装，升级不会清除本机记录、提醒与 API Key。",
+                color = C.muted,
+                fontSize = 11.5.sp,
+                lineHeight = 18.sp
+            )
+            Spacer(Modifier.height(8.dp))
             Text(
                 "本产品为减脂记录辅助工具，所有热量与营养数值为估算值，不替代医生或注册营养师的专业意见。",
                 color = C.muted,
@@ -175,6 +207,10 @@ fun MeScreen(store: AppStore, showToast: (String) -> Unit) {
                 lineHeight = 19.sp
             )
         }
+    }
+
+    if (showUpdate) {
+        UpdateDialog(curVer, onDismiss = { showUpdate = false }, onChecked = { latest = it })
     }
 
     if (showProfile) {
