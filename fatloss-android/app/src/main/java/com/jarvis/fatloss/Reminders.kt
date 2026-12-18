@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import java.util.Calendar
 
 object ReminderScheduler {
@@ -63,6 +64,12 @@ object ReminderScheduler {
         }
     }
 
+    fun canExact(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return true
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return true
+        return am.canScheduleExactAlarms()
+    }
+
     private fun cancelCode(ctx: Context, code: Int) {
         val pi = PendingIntent.getBroadcast(
             ctx, code, baseIntent(ctx),
@@ -93,6 +100,8 @@ object ReminderScheduler {
 
 object Notify {
     const val CHANNEL_ID = "reminders"
+
+    fun enabled(ctx: Context): Boolean = NotificationManagerCompat.from(ctx.applicationContext).areNotificationsEnabled()
 
     fun ensureChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return

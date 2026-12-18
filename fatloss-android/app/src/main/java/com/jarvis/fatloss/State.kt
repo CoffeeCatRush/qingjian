@@ -441,6 +441,11 @@ class AppStore(private val ctx: Context) {
         ReminderScheduler.syncAll(ctx, state.reminders)
     }
 
+    fun updateReminder(rem: Reminder) {
+        set(state.copy(reminders = state.reminders.map { if (it.id == rem.id) rem else it }))
+        ReminderScheduler.syncAll(ctx, state.reminders)
+    }
+
     fun deleteReminder(id: String) {
         set(state.copy(reminders = state.reminders.filter { it.id != id }))
         ReminderScheduler.syncAll(ctx, state.reminders)

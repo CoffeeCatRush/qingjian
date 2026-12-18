@@ -268,6 +268,13 @@
   .field input,.field select{width:100%; border:1px solid var(--line); background:var(--app); border-radius:12px; padding:11px 12px; font-size:14px; font-family:inherit; color:var(--ink); outline:none}
   .field textarea{width:100%; border:1px solid var(--line); background:var(--app); border-radius:12px; padding:11px 12px; font-size:14px; font-family:inherit; color:var(--ink); outline:none; resize:vertical; line-height:1.55; min-height:84px}
   .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+  .time-row{display:flex; gap:8px; align-items:stretch}
+  .time-row input{flex:1; min-width:0}
+  .time-row .btn{flex:0 0 auto; padding:0 14px; border-radius:12px; font-size:13px; white-space:nowrap}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px}
+  .chips .none{font-size:11.5px; color:var(--muted)}
+  .tchip{display:inline-flex; align-items:center; gap:7px; background:var(--accent-soft); color:#0e8a5c; font-size:12.5px; font-weight:700; padding:6px 10px; border-radius:99px}
+  .tchip button{border:none; background:none; color:inherit; font-size:13px; cursor:pointer; padding:0; line-height:1; font-family:inherit}
   .grid2{display:grid; grid-template-columns:1fr 1fr; gap:0 10px}
   .btn{border:none; border-radius:14px; padding:13px; font-size:13.5px; font-weight:800; cursor:pointer; font-family:inherit}
   .btn.primary{background:linear-gradient(135deg,#16b075,#0e8a5c); color:#fff; box-shadow:0 8px 18px rgba(15,150,100,.28); width:100%}
@@ -775,7 +782,13 @@
             <option value="⏰">⏰ 其他</option>
           </select>
         </label>
-        <label class="field"><span>时间（24 小时制，多个用逗号分隔）</span><input id="remTimes" placeholder="08:00,20:00"></label>
+        <div class="field"><span>每日时间（可添加多个，最多 8 个）</span>
+          <div class="time-row">
+            <input id="remTimePick" type="time" value="08:00">
+            <button type="button" class="btn ghost" id="remTimeAdd">＋ 添加时间</button>
+          </div>
+          <div class="chips" id="remTimeChips"></div>
+        </div>
         <label class="field"><span>备注（可选）</span><input id="remNote" maxlength="30" placeholder="如：午餐后 / 遵医嘱"></label>
         <div class="sheet-btns" style="margin-top:6px">
           <button class="btn ghost" id="remDelete" style="display:none">删除</button>
@@ -1163,16 +1176,17 @@
 
   function renderNotifBox(){
     var box = $("notifBox");
+    var tip = '<div class="hint" style="border:none; margin:8px 0 0; padding:10px 12px; background:var(--bg, #f1f5f3); border-radius:12px; color:var(--ink-2)">网页版受浏览器限制：只有<b>本页面保持打开</b>（标签页可切到后台，但别关闭、电脑别休眠）才会到点提醒。要关掉网页也能准时提醒，请用 Android 版。</div>';
     if (!("Notification" in window)){
-      box.innerHTML = '<div class="hint" style="border:none; margin:0 0 10px; padding:10px 12px; background:var(--amber-soft); border-radius:12px; color:#a86a2a">当前浏览器不支持桌面通知，到点只会在页面内弹提示。</div>';
+      box.innerHTML = '<div class="hint" style="border:none; margin:0 0 10px; padding:10px 12px; background:var(--amber-soft); border-radius:12px; color:#a86a2a">当前浏览器不支持桌面通知，到点只会在页面内弹提示。</div>' + tip;
       return;
     }
     if (Notification.permission === "granted"){
-      box.innerHTML = '<div class="hint" style="border:none; margin:0 0 10px; padding:10px 12px; background:var(--accent-soft); border-radius:12px; color:#0e8a5c">桌面通知已开启：页面打开期间到点会弹系统通知。</div>';
+      box.innerHTML = '<div class="hint" style="border:none; margin:0 0 4px; padding:10px 12px; background:var(--accent-soft); border-radius:12px; color:#0e8a5c">桌面通知已开启：页面打开期间到点会弹系统通知。</div>' + tip;
     } else if (Notification.permission === "denied"){
-      box.innerHTML = '<div class="hint" style="border:none; margin:0 0 10px; padding:10px 12px; background:var(--danger-soft); border-radius:12px; color:#a13d3d">通知权限被浏览器拒绝，请在地址栏左侧的站点设置中重新允许。</div>';
+      box.innerHTML = '<div class="hint" style="border:none; margin:0 0 4px; padding:10px 12px; background:var(--danger-soft); border-radius:12px; color:#a13d3d">通知权限被浏览器拒绝，到点只会在页面内提示。请在地址栏左侧的站点设置里重新允许通知。</div>' + tip;
     } else {
-      box.innerHTML = '<button class="btn primary" id="askNotif" style="margin-bottom:10px">开启桌面通知（到点弹出提醒）</button>';
+      box.innerHTML = '<button class="btn primary" id="askNotif" style="margin-bottom:6px">开启桌面通知（到点弹出提醒）</button>' + tip;
       $("askNotif").addEventListener("click", function(){
         Notification.requestPermission().then(function(){ renderNotifBox(); });
       });
@@ -1181,12 +1195,47 @@
 
   /* 提醒编辑弹窗 */
   var editingRem = null;
+  var modalTimes = [];
+  function renderRemTimeChips(){
+    var box = $("remTimeChips");
+    box.innerHTML = "";
+    if (modalTimes.length === 0){
+      box.innerHTML = '<span class="none">还没有添加时间，选好时间后点「＋ 添加时间」</span>';
+      return;
+    }
+    modalTimes.forEach(function(t){
+      var chip = document.createElement("span");
+      chip.className = "tchip";
+      chip.innerHTML = '<span>' + escapeHtml(t) + '</span><button type="button" aria-label="移除">✕</button>';
+      chip.querySelector("button").addEventListener("click", function(){
+        modalTimes = modalTimes.filter(function(x){ return x !== t; });
+        renderRemTimeChips();
+      });
+      box.appendChild(chip);
+    });
+  }
+  function addModalTime(){
+    var v = $("remTimePick").value;
+    var m = /^(\d{2}):(\d{2})/.exec(v || "");
+    if (!m){ toast("请先选择时间"); return; }
+    var t = m[1] + ":" + m[2];
+    if (modalTimes.indexOf(t) >= 0){ toast("这个时间已经加过了"); return; }
+    if (modalTimes.length >= 8){ toast("最多添加 8 个时间"); return; }
+    modalTimes.push(t);
+    modalTimes.sort();
+    renderRemTimeChips();
+  }
+  $("remTimeAdd").addEventListener("click", addModalTime);
+  $("remTimePick").addEventListener("change", function(){ if ($("remModal").classList.contains("show")) addModalTime(); });
+  $("remTimePick").addEventListener("keydown", function(ev){ if (ev.key === "Enter"){ ev.preventDefault(); addModalTime(); } });
   function openRemModal(r){
     editingRem = r || null;
     $("remModalTitle").textContent = r ? "编辑提醒" : "新建提醒";
     $("remName").value = r ? r.name : "";
     $("remIcon").value = r ? (["💊","🍊","🌙","🐟","💧","⚖️","🏃","⏰"].indexOf(r.icon) >= 0 ? r.icon : "⏰") : "💊";
-    $("remTimes").value = r ? (r.times || []).join(",") : "";
+    modalTimes = r && r.times ? r.times.slice() : [];
+    $("remTimePick").value = r && r.times && r.times.length ? r.times[r.times.length - 1] : "08:00";
+    renderRemTimeChips();
     $("remNote").value = r ? (r.note || "") : "";
     $("remDelete").style.display = r ? "block" : "none";
     $("remModal").classList.add("show");
@@ -1199,19 +1248,8 @@
   $("remSave").addEventListener("click", function(){
     var name = $("remName").value.trim();
     if (!name){ toast("请先填写提醒名称"); return; }
-    var timesRaw = $("remTimes").value.replace(/[，、;；\s]+/g, ",");
-    var times = timesRaw.split(",").map(function(x){ return x.trim(); }).filter(Boolean);
-    var clean = [];
-    times.forEach(function(t){
-      var m = /^(\d{1,2})[:：](\d{2})$/.exec(t);
-      if (m){
-        var h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
-        if (h >= 0 && h < 24 && mi >= 0 && mi < 60) clean.push(pad(h) + ":" + pad(mi));
-      }
-    });
-    if (times.length > 0 && clean.length === 0){ toast("时间格式不对，请用 08:00 这种写法"); return; }
-    clean = clean.filter(function(v, i, arr){ return arr.indexOf(v) === i; }).sort();
-    if (clean.length > 8){ clean = clean.slice(0, 8); }
+    var clean = modalTimes.slice().sort();
+    if (clean.length === 0){ toast("请至少添加一个提醒时间"); return; }
     if (editingRem){
       editingRem.name = name;
       editingRem.icon = $("remIcon").value;
@@ -1226,6 +1264,10 @@
     closeRemModal();
     renderReminderList();
     renderHomeReminders();
+    lastTickMs = Date.now();
+    if ("Notification" in window && Notification.permission === "default"){
+      Notification.requestPermission().then(function(){ renderNotifBox(); });
+    }
   });
   $("remDelete").addEventListener("click", function(){
     if (!editingRem) return;
@@ -1239,28 +1281,59 @@
     toast("已删除提醒");
   });
 
-  /* 到点弹通知（页面打开时） */
+  /* 到点弹通知（页面打开时）：按“上次检查 → 现在”的时间窗补发，避免浏览器后台节流导致错过整分钟 */
   var fired = {};
+  var firedDay = dateKey();
+  var lastTickMs = Date.now();
   function tickReminders(){
-    var d = new Date();
-    var now = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    var nowMs = Date.now();
+    var fromMs = lastTickMs;
+    lastTickMs = nowMs;
+    if (nowMs <= fromMs) return;
+    var d = new Date(nowMs);
     var day = dateKey(d);
+    if (day !== firedDay){
+      fired = {};
+      firedDay = day;
+      state.reminders.forEach(function(r){ r.done = false; });
+      save();
+      renderHomeReminders();
+      renderReminderList();
+    }
+    var changed = false;
     state.reminders.forEach(function(r){
       if (!r.on) return;
       (r.times || []).forEach(function(t){
-        if (t !== now) return;
+        var m = /^(\d{1,2}):(\d{2})$/.exec(String(t));
+        if (!m) return;
+        var h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
+        if (!(h >= 0 && h < 24 && mi >= 0 && mi < 60)) return;
+        var sched = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, mi, 0, 0).getTime();
+        if (sched < fromMs || sched > nowMs) return;
         var k = r.id + "@" + t + "@" + day;
         if (fired[k]) return;
         fired[k] = true;
-        var body = r.name + (r.note ? " · " + r.note : "");
+        var late = Math.round((nowMs - sched) / 60000);
+        var lateTxt = late >= 2 ? "（延迟 " + late + " 分钟）" : "";
+        var body = r.name + (r.note ? " · " + r.note : "") + lateTxt;
         toast("⏰ " + body);
         if ("Notification" in window && Notification.permission === "granted"){
-          try { new Notification("轻减 · " + r.name, { body: r.note || "该完成今天的提醒了", tag: k }); } catch(e){}
+          try {
+            var n = new Notification("轻减 · " + r.name + lateTxt, { body: r.note || "该完成今天的提醒了", tag: k });
+            n.onclick = function(){ try { window.focus(); } catch(e){} n.close(); };
+          } catch(e){}
         }
+        if (!r.done){ r.done = true; changed = true; }
       });
     });
+    if (changed){
+      save();
+      renderHomeReminders();
+      renderReminderList();
+    }
   }
-  setInterval(tickReminders, 10000);
+  setInterval(tickReminders, 5000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) tickReminders(); });
 
   /* ---------- 趋势页 ---------- */
   function buildWeightChart(){
